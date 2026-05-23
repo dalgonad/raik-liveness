@@ -1,4 +1,5 @@
 require('dotenv').config();
+const axios = require('axios');
 const Discord = require('discord-simple-api');
 const colors = require('colors');
 const fs = require('fs');
@@ -153,9 +154,18 @@ bot
   });
 console.log(colors.yellow('MODE: %s'), mode);
 
-async function sendAndMaybeDelete(content) {
+async function sendReplyToChannel(content, messageReference) {
+  const data = { content, message_reference: { message_id: messageReference } };
+  const url = `https://discord.com/api/v10/channels/${channelId}/messages`;
+  const res = await axios.post(url, data, { headers: { Authorization: botToken } });
+  return res.data;
+}
+
+async function sendAndMaybeDelete(content, messageReference = null) {
   try {
-    const sentMessage = await bot.sendMessageToChannel(channelId, content);
+    const sentMessage = messageReference
+      ? await sendReplyToChannel(content, messageReference)
+      : await bot.sendMessageToChannel(channelId, content);
     const sentMessageContent = sentMessage.content;
     console.log(
       colors.green('[SEND][%s] %s'),
@@ -221,7 +231,7 @@ async function repostMode() {
       const author =
         msg.author?.global_name || msg.author?.username || 'Unknown';
       const repostContent = `**${author}**: ${msg.content}`;
-      await sendAndMaybeDelete(repostContent);
+      await sendAndMaybeDelete(repostContent, msg.id);
     }
   } catch (error) {
     console.error(colors.red('[REPOST] Error:'), error.message);
